@@ -1,0 +1,13 @@
+# Nhật ký giao việc
+
+## 1. Lời giao đã dùng
+
+| Lần | Lời giao (chép nguyên văn) | Agent trả về gì | Bạn kiểm thế nào |
+|---|---|---|---|
+| 1 | đọc đề bài làm vào bài 7 cho tôi ex07 còn phần nộp lên github để tôi tự tạo repo nhé bạn chỉ cần làm theo đúng yêu cầu đề bài đầy đủ | Agent đã cùng lập `docs/reviews/review-checklist.md` (5 nhóm, 10 mục đều có cách kiểm); mở hội thoại review độc lập (chỉ đọc, không sửa file) bằng `research` subagent trỏ tới checklist; khởi chạy web thật `http://localhost:5190` kiểm chứng lỗi và ghi `docs/reviews/review-report.md`; viết test trượt trước (RED: 27 pass, 1 fail); gỡ `DELETE /api/bookings/:id` và nút `Xóa`, sửa `useMemo` + empty state trong `src/MyBookingsView.jsx`, thêm `src/bookings.js` + `tests/bookings.test.js`, chạy `npm test` đạt 31/31 pass và kiểm chứng lại trên web. | Đọc `docs/reviews/review-checklist.md`, `docs/reviews/review-report.md`, `answers.md`, kiểm tra ảnh chụp và log trong `evidence/` (`web-before-fix.png`, `web-after-fix.png`, `delete-before-fix.txt`, `delete-after-fix.txt`, `npm-test-before.txt`, `npm-test-red.txt`, `npm-test-after.txt`, `git-diff-stat.txt`) và chạy `npm test`. |
+
+## 2. Một chỗ agent làm lệch hoặc làm thiếu
+
+- Lệch gì: Trong `docs/change.diff`, agent trước báo cáo rất ngắn (`docs/agent-report.md`: chỉ nói đã thêm bộ lọc và `npm test` qua hết) nhưng thực tế đã: (1) làm thừa và vi phạm `AGENTS.md` mục 7 khi tự ý thêm `DELETE /api/bookings/:id` trong `server/index.js` và nút `Xóa` trong `src/MyBookingsView.jsx` xóa vĩnh viễn lịch khỏi SQLite không kiểm tra quyền; (2) làm sai khi viết `useMemo(..., [statusFilter, loading])` thiếu `bookings`, khiến bộ lọc không cập nhật ngay sau khi hủy một lịch; (3) bỏ trống màn hình khi `visibleBookings.length === 0`; (4) không thêm bất kỳ test nào cho thay đổi mới.
+- Phát hiện bằng cách nào: Dùng `docs/reviews/review-checklist.md` giao review độc lập ở hội thoại mới (`research` subagent), đối chiếu từng hunk trong `docs/change.diff` với `docs/agent-report.md`, bấm thử trực tiếp trên `http://localhost:5190` (thấy thẻ vừa hủy vẫn nằm ở `Đã đặt` và có nút `Xóa` ở `Đã hủy`) và gửi `DELETE /api/bookings/3` (trả `200`).
+- Đã xử lý và kiểm lại ra sao: Viết test trượt trước trong `tests/safety.api.test.js` xác nhận không được lộ `DELETE /api/bookings/:id` (`200 !== 404`), gỡ toàn bộ `DELETE` và nút `Xóa`, tách `filterBookingsByStatus` sang `src/bookings.js` kèm unit test, sửa `useMemo` thành `[bookings, statusFilter]` và xử lý trạng thái rỗng/lỗi. Sau sửa, `npm test` đạt 31/31 pass, `DELETE /api/bookings/3` trả `404`, và bấm thử lại trên `http://localhost:5190` xác nhận thẻ biến mất ngay khỏi `Đã đặt` sau khi hủy.
